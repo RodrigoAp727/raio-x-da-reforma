@@ -1,0 +1,175 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  ACCOUNTANT
+  CLIENT
+}
+
+enum Regime {
+  PF
+  MEI
+  SIMPLES
+  PRESUMIDO
+  REAL
+}
+
+/// Setores com regime específico na LC 214/2025: não são calculados, só sinalizados.
+enum Sector {
+  SERVICOS
+  FINANCEIRO
+  IMOBILIARIO
+  OPERADORA_SAUDE
+  COOPERATIVA
+  TRANSPORTE
+  COMERCIO_INDUSTRIA
+}
+
+model Office {
+  id           String         @id @default(cuid())
+  name         String
+  whatsapp     String?
+  primaryColor String         @default("#0f766e")
+  logoUrl      String?
+  createdAt    DateTime       @default(now())
+  users        User[]
+  clients      Client[]
+  entries      MonthlyEntry[]
+  parameters   TaxParameter[]
+  auditLogs    AuditLog[]
+}
+
+model User {
+  id            String         @id @default(cuid())
+  officeId      String
+  office        Office         @relation(fields: [officeId], references: [id], onDelete: Cascade)
+  name          String
+  email         String         @unique
+  passwordHash  String
+  role          Role
+  /// Só para o papel CLIENT: o cliente que este login enxerga.
+  clientId      String?        @unique
+  client        Client?        @relation("ClientLogin", fields: [clientId], references: [id], onDelete: Cascade)
+  assigned      Client[]       @relation("AssignedAccountant")
+  refreshTokens RefreshToken[]
+  createdAt     DateTime       @default(now())
+
+  @@index([officeId])
+}
+
+model RefreshToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model Client {
+  id           String         @id @default(cuid())
+  officeId     String
+  office       Office         @relation(fields: [officeId], references: [id], onDelete: Cascade)
+  name         String
+  document     String
+  regime       Regime
+  cnae         String?
+  profession   String?
+  sector       Sector         @default(SERVICOS)
+  /// Redução da CBS/IBS em %: 60 (saúde e educação), 30 (profissões regulamentadas).
+  reductionPct Decimal        @default(0) @db.Decimal(5, 2)
+  /// Alíquota de ISS do município, em %.
+  issRate      Decimal        @default(5) @db.Decimal(5, 2)
+  /// Percentual do faturamento vendido para empresas (B2B).
+  b2bSharePct  Decimal        @default(0) @db.Decimal(5, 2)
+  isClinic     Boolean        @default(false)
+  assignedToId String?
+  assignedTo   User?          @relation("AssignedAccountant", fields: [assignedToId], references: [id], onDelete: SetNull)
+  login        User?          @relation("ClientLogin")
+  entries      MonthlyEntry[]
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@unique([officeId, document])
+  @@index([officeId])
+}
+
+model MonthlyEntry {
+  id                 String         @id @default(cuid())
+  officeId           String
+  office             Office         @relation(fields: [officeId], references: [id], onDelete: Cascade)
+  clientId           String
+  client             Client         @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  /// Primeiro dia do mês de competência.
+  month              DateTime       @db.Date
+  revenue            Decimal        @default(0) @db.Decimal(14, 2)
+  pjPurchases        Decimal        @default(0) @db.Decimal(14, 2)
+  therapistTransfers Decimal        @default(0) @db.Decimal(14, 2)
+  payroll            Decimal        @default(0) @db.Decimal(14, 2)
+  otherExpenses      Decimal        @default(0) @db.Decimal(14, 2)
+  /// DAS pago no mês (Simples e MEI), informado.
+  simplesDas         Decimal        @default(0) @db.Decimal(14, 2)
+  payers             PayerRevenue[]
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  @@unique([clientId, month])
+  @@index([officeId, month])
+}
+
+model PayerRevenue {
+  id                   String       @id @default(cuid())
+  entryId              String
+  entry                MonthlyEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  payerName            String
+  isPrivate            Boolean      @default(false)
+  revenue              Decimal      @db.Decimal(14, 2)
+  hasTaxRevisionClause Boolean      @default(false)
+}
+
+/// Alíquotas por ano, com histórico: vale a linha de maior validFrom que já começou.
+model TaxParameter {
+  id              String   @id @default(cuid())
+  officeId        String
+  office          Office   @relation(fields: [officeId], references: [id], onDelete: Cascade)
+  year            Int
+  cbsRate         Decimal  @db.Decimal(6, 4)
+  ibsRate         Decimal  @db.Decimal(6, 4)
+  /// Fração do ISS atual ainda cobrada no ano (1 = integral, 0 = extinto).
+  issFactor       Decimal  @db.Decimal(4, 3)
+  pisCofinsActive Boolean
+  /// Ano de teste (2026): CBS/IBS destacados mas compensados, sem custo efetivo.
+  testYear        Boolean  @default(false)
+  validFrom       DateTime @db.Date
+  note            String?
+  createdById     String?
+  createdAt       DateTime @default(now())
+
+  @@index([officeId, year])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  officeId  String
+  office    Office   @relation(fields: [officeId], references: [id], onDelete: Cascade)
+  userId    String?
+  action    String
+  entity    String
+  entityId  String?
+  before    Json?
+  after     Json?
+  createdAt DateTime @default(now())
+
+  @@index([officeId, createdAt])
+}

@@ -115,7 +115,8 @@ export function transitionTaxes(
 }
 
 export function impactLevel(differencePctOfRevenue: number, s: EngineSettings = DEFAULT_SETTINGS): ImpactLevel {
-  if (differencePctOfRevenue <= 0.0001) return 'FAVORAVEL';
+  // Favorável só quando o imposto cai; sem mudança (ex.: Simples no DAS) é impacto baixo.
+  if (differencePctOfRevenue < -0.0001) return 'FAVORAVEL';
   if (differencePctOfRevenue <= s.impactLowMax) return 'BAIXO';
   if (differencePctOfRevenue <= s.impactAttentionMax) return 'ATENCAO';
   return 'ALTO';

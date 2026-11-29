@@ -1,3 +1,4 @@
+import './load-env';
 import { createApp } from './app';
 import { prisma } from './db';
 import { env } from './env';

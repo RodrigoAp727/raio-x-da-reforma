@@ -14,6 +14,8 @@ export const env = {
   // Em produção os segredos são obrigatórios; em desenvolvimento há um padrão.
   accessSecret: required('JWT_ACCESS_SECRET', isProd ? undefined : 'dev-access-secret'),
   refreshSecret: required('JWT_REFRESH_SECRET', isProd ? undefined : 'dev-refresh-secret'),
+  /** Cookie só por HTTPS em produção; COOKIE_SECURE=false permite testar em http na rede local. */
+  cookieSecure: process.env.COOKIE_SECURE ? process.env.COOKIE_SECURE === 'true' : isProd,
   corsOrigin: (process.env.CORS_ORIGIN ?? 'http://localhost:5173').split(','),
   accessTtlSeconds: 15 * 60,
   refreshTtlDays: 7,

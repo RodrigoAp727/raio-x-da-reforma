@@ -29,7 +29,7 @@ const loginLimiter = rateLimit({
 function setRefreshCookie(res: Response, token: string): void {
   res.cookie(COOKIE, token, {
     httpOnly: true,
-    secure: env.isProd,
+    secure: env.cookieSecure,
     sameSite: 'strict',
     path: '/api/auth',
     maxAge: env.refreshTtlDays * 86_400_000,

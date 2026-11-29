@@ -21,6 +21,7 @@ services:
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev-access-secret-troque-em-producao}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-dev-refresh-secret-troque-em-producao}
       CORS_ORIGIN: http://localhost:8080
+      COOKIE_SECURE: "false"
       SEED_ON_START: "true"
     depends_on:
       db: { condition: service_healthy }

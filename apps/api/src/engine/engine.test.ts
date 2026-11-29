@@ -127,6 +127,7 @@ describe('reajuste de preço e impacto', () => {
 
   it('níveis de impacto pelos pontos percentuais do faturamento', () => {
     expect(impactLevel(-0.5)).toBe('FAVORAVEL');
+    expect(impactLevel(0)).toBe('BAIXO'); // sem mudança
     expect(impactLevel(0.8)).toBe('BAIXO');
     expect(impactLevel(2.5)).toBe('ATENCAO');
     expect(impactLevel(4)).toBe('ALTO');

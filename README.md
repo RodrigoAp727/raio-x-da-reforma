@@ -1,14 +1,79 @@
 # Raio-X da Reforma
 
-Site e app para escritórios de contabilidade e os clientes deles acompanharem os impostos com a
-**Reforma Tributária** (CBS e IBS a partir de 2027, transição até 2033).
+**SaaS multi-tenant para escritórios de contabilidade mostrarem a cada cliente, em português
+simples, o impacto da Reforma Tributária** (CBS e IBS a partir de 2027, transição até 2033).
 
-- **Cliente final** (psicólogo, clínica, advogado…): abre o app e vê, em português simples,
-  quanto faturou, quanto pagou de imposto, quanto sobrou e o que muda com a reforma.
+![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178c6?logo=typescript&logoColor=fff)
+![Node](https://img.shields.io/badge/Node-Express%205-339933?logo=nodedotjs&logoColor=fff)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16%20%2B%20Prisma-4169e1?logo=postgresql&logoColor=fff)
+![React](https://img.shields.io/badge/React-18%20%2B%20Vite-61dafb?logo=react&logoColor=000)
+![Testes](https://img.shields.io/badge/testes-43%20passando-2ea44f)
+![Docker](https://img.shields.io/badge/Docker-compose-2496ed?logo=docker&logoColor=fff)
+
+![Painel do escritório e app do cliente](docs/img/hero.png)
+
+## O problema
+
+A partir de 2027 o PIS, a Cofins e o ISS dão lugar à CBS e ao IBS, numa transição que vai até 2033.
+Escritórios de contabilidade com centenas de clientes precisam responder a mesma pergunta para cada
+um: **"quanto vou pagar a mais (ou a menos) e o que eu faço agora?"**. Fazer isso em planilha,
+cliente por cliente, não escala, e o cliente final (um psicólogo, uma clínica) não entende tabela
+de alíquota.
+
+## A solução
+
+- **Cliente final** (psicólogo, clínica, advogado…): abre o app no celular e vê, em português
+  simples, quanto faturou, quanto pagou de imposto, quanto sobrou e o que muda com a reforma, com
+  alertas acionáveis (ex.: contrato de convênio sem cláusula de revisão tributária).
 - **Escritório**: vê a carteira inteira num mapa de calor, os clientes de maior impacto, as
-  pendências e edita as alíquotas com data de vigência.
+  pendências e edita as alíquotas com data de vigência, sem apagar o histórico.
 
 > Estimativas com base nas regras previstas (EC 132/2023 e LC 214/2025). Não substituem a análise do contador.
+
+## Telas
+
+| Painel do escritório | Detalhe do cliente |
+| --- | --- |
+| ![Painel do escritório com mapa de calor](docs/img/escritorio.png) | ![Detalhe de uma clínica](docs/img/detalhe.png) |
+| **Clientes** | **Alíquotas e cronograma versionados** |
+| ![Lista de clientes](docs/img/clientes.png) | ![Alíquotas por ano com histórico](docs/img/parametros.png) |
+
+| App do cliente: mês a mês | App do cliente: ano e reforma | Pessoa física |
+| --- | --- | --- |
+| ![App da clínica](docs/img/app-clinica.png) | ![Projeção até 2033](docs/img/app-reforma.png) | ![App da psicóloga](docs/img/app-ana.png) |
+
+## Arquitetura
+
+```mermaid
+flowchart LR
+  subgraph Web["apps/web · React + Vite + Tailwind"]
+    Cli["App do cliente<br/>mobile first"]
+    Esc["Painel do escritório"]
+  end
+  subgraph API["apps/api · Express 5 + TypeScript"]
+    Auth["auth<br/>JWT 15 min + refresh rotativo"]
+    Rotas["rotas: clientes, lançamentos,<br/>painéis, alíquotas"]
+    Motor["engine/<br/>motor de cálculo puro"]
+    Audit["log de auditoria"]
+  end
+  DB[("PostgreSQL 16<br/>Prisma · 8 modelos")]
+  Cli & Esc -- "HTTPS + cookie httpOnly" --> Auth --> Rotas
+  Rotas --> Motor
+  Rotas --> Audit
+  Rotas -- "toda consulta filtrada<br/>pelo escritório do token" --> DB
+```
+
+**Destaques de engenharia**
+
+- **Multi-tenant com isolamento testado:** um escritório não vê o outro, o contador só vê os
+  clientes atribuídos a ele e o cliente final só vê os próprios dados, com testes de API para cada caso.
+- **Motor de cálculo isolado e puro** (sem banco), coberto por 22 testes: transição ano a ano,
+  reduções de 60% e 30%, créditos, Simples, nanoempreendedor, setores com regime próprio e reajuste de preço.
+- **Parâmetros versionados por vigência:** mudar uma alíquota cria uma nova versão com data de
+  início, e os cálculos passados continuam reproduzíveis.
+- **Sessão segura:** refresh token rotativo com detecção de reuso (um token reaproveitado derruba
+  todas as sessões), rate limit no login, validação com zod e bcrypt.
+- **Importação por planilha** com etapa de conferência antes de gravar.
 
 ## Como rodar (Docker)
 
@@ -113,3 +178,10 @@ apps/web   React + Vite + TypeScript + Tailwind + Recharts
 - [ ] **Fase 2:** importação de XMLs de NFS-e, validador de NFS-e (IBSCBS, cTribNac, NBS, cClassTrib),
   relatórios em PDF, PWA instalável.
 - [ ] **Fase 3:** alertas automáticos, white label completo (logo), cobrança (Asaas ou Mercado Pago).
+
+---
+
+Feito por **Rodrigo Campos**: dados e sistemas aplicados ao fiscal e tributário, com a vivência da
+rotina fiscal de mais de 300 empresas. [LinkedIn](https://www.linkedin.com/in/rodrigo-aparecido-397a0b154/)
+
+Código publicado para avaliação de portfólio. Todos os direitos reservados.
